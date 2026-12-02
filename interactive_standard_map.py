@@ -2,7 +2,9 @@ import numpy as np
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.widgets import Button, TextBox
+from tkinter import Tk, filedialog
 from numba import njit, prange
+import os
 
 mpl.rcParams['toolbar'] = 'None'
 
@@ -67,7 +69,11 @@ class InteractiveMap:
         self.tb_n = TextBox(ax_n, 'Iterations  ', initial=str(self.N))
         self.tb_n.on_submit(self._on_n_submit)
 
-        ax_clear = self.fig.add_axes([0.78, 0.10, 0.10, 0.04])
+        ax_save = self.fig.add_axes([0.70, 0.10, 0.10, 0.04])
+        self.btn_save = Button(ax_save, 'Save')
+        self.btn_save.on_clicked(self._on_save)
+
+        ax_clear = self.fig.add_axes([0.83, 0.10, 0.10, 0.04])
         self.btn_clear = Button(ax_clear, 'Clear')
         self.btn_clear.on_clicked(self._on_clear)
 
@@ -134,6 +140,33 @@ class InteractiveMap:
 
         self._update_title()
         self.fig.canvas.draw_idle()
+        self._autosave()
+
+    def _format_iter(self, n):
+        if n >= 1_000_000_000:
+            return f'{n / 1e9:.1f}B'
+        elif n >= 1_000_000:
+            return f'{n / 1e6:.1f}M'
+        elif n >= 1_000:
+            return f'{n / 1e3:.0f}K'
+        return str(n)
+
+    def _autosave(self):
+        if len(self.theta0s) != 1:
+            return
+        theta0 = self.theta0s[0]
+        p0 = self.p0s[0]
+        filename = (
+            f'StandMap_K{self.K:.4f}'
+            f'_theta{theta0:.4f}'
+            f'_p{p0:.4f}'
+            f'_{self._format_iter(self.N)}iter.png'
+        )
+        save_dir = os.path.join(os.path.dirname(__file__), 'saves')
+        os.makedirs(save_dir, exist_ok=True)
+        path = os.path.join(save_dir, filename)
+        self.fig.savefig(path, dpi=300, bbox_inches='tight')
+        print(f'Autosaved: {path}')
 
     def _on_k_submit(self, text):
         try:
@@ -168,6 +201,19 @@ class InteractiveMap:
         self.theta0s.append(event.xdata)
         self.p0s.append(event.ydata)
         self._redraw_all()
+
+    def _on_save(self, event):
+        root = Tk()
+        root.withdraw()
+        path = filedialog.asksaveasfilename(
+            defaultextension='.png',
+            filetypes=[('PNG', '*.png'), ('PDF', '*.pdf'), ('SVG', '*.svg'), ('All files', '*.*')],
+            title='Save simulation image',
+        )
+        root.destroy()
+        if path:
+            self.fig.savefig(path, dpi=300, bbox_inches='tight')
+            print(f'Saved to {path}')
 
     def _on_clear(self, event):
         for artist in self.orbit_artists:
