@@ -217,11 +217,21 @@ class InteractiveHeatmap:
         self.p0s.append(event.ydata)
         self._redraw_all()
 
+    def _build_default_filename(self):
+        parts = [f'HeatMap_K{self.K:.4f}']
+        parts.append(f'eps{self.epsilon}')
+        parts.append(f'{self._format_iter(self.N)}iter')
+        parts.append(f'{len(self.theta0s)}orbits')
+        for i, (t, p) in enumerate(zip(self.theta0s, self.p0s)):
+            parts.append(f'ic{i + 1}({t:.4f},{p:.4f})')
+        return '_'.join(parts) + '.png'
+
     def _on_save(self, event):
         root = Tk()
         root.withdraw()
         path = filedialog.asksaveasfilename(
             defaultextension='.png',
+            initialfile=self._build_default_filename(),
             filetypes=[('PNG', '*.png'), ('PDF', '*.pdf'),
                        ('SVG', '*.svg'), ('All files', '*.*')],
             title='Save heatmap image',
